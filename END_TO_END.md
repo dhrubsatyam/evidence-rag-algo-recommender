@@ -98,19 +98,25 @@ A small deep learning model implemented and trained in PyTorch with no
 pretrained weights.
 
 - **Task**: multi-label algorithm-family tagging — predict which of
-  `linear`, `instance_kernel`, `tree_ensemble`, `neural` an abstract
-  discusses.
-- **Supervision**: weak labels from algorithm-name mentions in
-  title + abstract (documented limitation: mentions ≠ ground truth).
+  `instance_kernel`, `tree_ensemble`, `neural` an abstract is
+  primarily about. `linear` was dropped: only 6/671 abstracts are
+  primarily about linear models, too few positives to learn.
+- **Supervision**: union of two weak sources — keyword-mention labels
+  (`data.py`) and LLM-assigned labels from Qwen2.5-0.5B-Instruct
+  (`llm_label.py` → `data/processed/family_labels_llm.jsonl`).
 - **Architecture**: `Embedding(128)` → masked mean pooling →
-  `Linear(128,64)+ReLU+Dropout(0.3)` → `Linear(64,4)`; ~2M params,
-  vocab 7,810, max length 200 tokens.
+  `Linear(128,64)+ReLU+Dropout(0.3)` → `Linear(64,3)`; ~2M params,
+  vocab 7,810, max length 400 tokens. A BiLSTM variant exists
+  (`--arch lstm`) but the MLP won on validation.
 - **Training**: 571 train / 100 val (seed 13), `BCEWithLogitsLoss`
-  with inverse-frequency `pos_weight`, AdamW (lr 1e-3, wd 1e-4),
-  batch 64, 40 epochs on MPS — **4.5 s total**.
-- **Result**: best validation **macro-F1 = 0.477** (against weak
-  labels). Checkpoint `outputs/neural/model.pt`, per-epoch log
-  `train_log.jsonl`, config `config.json`, metrics `metrics.json`.
+  with inverse-frequency `pos_weight`, `tree_ensemble` oversampling
+  ×4 for class imbalance, AdamW (lr 1e-3, wd 1e-4), batch 64,
+  early stopping + per-label threshold tuning on validation.
+- **Result**: best validation **macro-F1 = 0.723** after threshold
+  tuning (0.688 at best epoch; per-label: instance_kernel 0.72,
+  tree_ensemble 0.54, neural 0.91). Checkpoint `outputs/neural/model.pt`,
+  per-epoch log `train_log.jsonl`, config `config.json`, metrics
+  `metrics.json`.
 - **Corpus scoring**: `predict --corpus` writes per-abstract family
   probabilities to `outputs/neural/family_scores.json` — the offline
   artifact retrieval consumes.
@@ -184,7 +190,7 @@ reviewer scores under `data/eval/rubric.json`. Final adjudication is pending.
 `outputs/ablation.json`): the 10 dev cases are re-run through the
 extractive generator under four signal subsets — BM25-only,
 dense-only, BM25+dense, and the full three-signal hybrid. The neural
-variant produced the most resolved citations (27 vs 18 for the
+variant produced the most resolved citations (24 vs 18 for the
 two-signal hybrid) with zero unsupported IDs; dense-only was weakest.
 This is the optimization evidence behind the Results section draft in
 `report/RESULTS_AND_CONCLUSION_DRAFT.md`.
@@ -211,8 +217,9 @@ pip install -r requirements.txt
 # full pipeline (download → feasibility), extractive generator
 python -m evidence_rag.pipeline --generator extractive
 
-# neural tagger: train, then score corpus for the retrieval signal
-python -m evidence_rag.neural.train --epochs 40
+# neural tagger: (re)generate LLM labels if needed, train, score corpus
+python -m evidence_rag.neural.llm_label          # ~3 min, resumable
+python -m evidence_rag.neural.train --arch mlp --max-len 400 --labels union --oversample 4
 python -m evidence_rag.neural.predict --corpus
 
 # local-LLM generation + evaluation
@@ -239,8 +246,10 @@ pytest
 
 - Abstracts only — no full text; they support discovery, not proof of
   superiority.
-- Neural tagger labels are keyword-derived (weak supervision);
-  macro-F1 0.477 reflects agreement with those labels.
+- Neural tagger labels are weakly supervised (keyword mentions union
+  LLM-assigned labels); macro-F1 0.723 reflects agreement with those
+  labels, not human judgment. `tree_ensemble` remains the hardest
+  class (F1 0.54, ~70 positives).
 - The evaluation covers 10 development and 20 held-out cases. The small
   sample limits generalization, and reviewer comparisons remain preliminary
   until adjudication.

@@ -1,15 +1,31 @@
 {
-  "task": "multi-label algorithm-family tagging",
-  "supervision": "weak labels from algorithm-name mentions in title+abstract",
-  "architecture": "Embedding(128) -> masked mean pool -> Linear(128,64)+ReLU+Dropout(0.3) -> Linear(64,4)",
+  "task": "multi-label algorithm-family tagging (mlp)",
+  "supervision": "labels=union: union of keyword-mention weak labels and Qwen2.5-0.5B-assigned labels; 'linear' family dropped (6 positives)",
+  "architecture": "Embedding(128) -> masked mean pool -> Linear(128,64)+ReLU+Dropout(0.3) -> Linear(64,3)",
   "loss": "BCEWithLogitsLoss with per-label inverse-frequency pos_weight",
   "optimizer": "AdamW lr=0.001 weight_decay=0.0001",
-  "epochs": 40,
+  "epochs": 80,
   "batch_size": 64,
   "train_records": 571,
   "val_records": 100,
   "vocab_size": 7810,
   "seed": 13,
   "device": "mps",
-  "best_val_macro_f1": 0.4765
+  "best_val_macro_f1": 0.6883,
+  "best_epoch": 55,
+  "tuned_val_macro_f1": 0.7227,
+  "per_label_f1": {
+    "instance_kernel": 0.7164,
+    "tree_ensemble": 0.5385,
+    "neural": 0.9133
+  },
+  "thresholds": {
+    "instance_kernel": 0.05,
+    "tree_ensemble": 0.5,
+    "neural": 0.54
+  },
+  "num_labels": 3,
+  "oversample": 4,
+  "max_len": 400,
+  "labels": "union"
 }

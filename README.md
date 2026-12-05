@@ -81,7 +81,7 @@ python -m evidence_rag.pipeline --phases generate,analyze --generator extractive
 
 # Rebuild the API corpus and index, then refresh the optional neural signal.
 python -m evidence_rag.pipeline --phases download,prepare,index
-python -m evidence_rag.neural.train --epochs 40
+python -m evidence_rag.neural.train --arch mlp --max-len 400 --labels union --oversample 4
 python -m evidence_rag.neural.predict --corpus
 
 # Development retrieval ablation and probes.
@@ -100,15 +100,15 @@ The paired run produces two answers per case. For held-out reporting, filter `ou
 
 ### FamilyTagger learning behavior
 
-The trained component predicts algorithm families using weak labels derived from mentions in titles and abstracts. It uses a 128-dimensional embedding layer, masked mean pooling, a 64-unit hidden layer and four outputs. The saved run used 40 epochs, batch size 64, AdamW and seed 13. MiniLM and Qwen were reused without project fine-tuning.
+The trained component predicts algorithm families (`instance_kernel`, `tree_ensemble`, `neural`; `linear` was dropped with only 6 positive examples) using union labels: keyword mentions in titles/abstracts combined with Qwen2.5-0.5B-assigned labels. It uses a 128-dimensional embedding layer, masked mean pooling, a 64-unit hidden layer and three outputs, with rare-class oversampling ×4. The saved run used up to 80 epochs with early stopping (best epoch 55), batch size 64, AdamW and seed 13, followed by per-label threshold tuning. MiniLM and Qwen were reused without project fine-tuning.
 
 | Epoch | Training loss | Validation loss | Validation macro-F1 |
 |---:|---:|---:|---:|
-| 1 | 1.0654 | 1.1897 | 0.0093 |
-| 24 | 0.4878 | 0.9461 | **0.4765** |
-| 40 | 0.2330 | 1.2326 | 0.3868 |
+| 1 | 0.7898 | 0.7205 | 0.3536 |
+| 55 | 0.0361 | 0.7075 | **0.6883** |
+| 70 (last) | 0.0218 | 0.7965 | 0.6850 |
 
-Training loss continued to fall after epoch 24 as validation loss rose, consistent with overfitting to the weak labels. Macro-F1 measures agreement with those labels. The recommendation evaluation measures a separate outcome.
+Training loss kept falling while validation loss bottomed near epoch 55 and then rose — the same overfitting signature as before, now against cleaner union labels. After per-label threshold tuning on validation, macro-F1 reaches **0.7227** (per-label: instance_kernel 0.72, tree_ensemble 0.54, neural 0.91). Macro-F1 measures agreement with the union labels. The recommendation evaluation measures a separate outcome.
 
 ### Development retrieval ablation
 
@@ -119,7 +119,7 @@ Ten development cases were evaluated with the extractive generator fixed.
 | BM25 | 18 |
 | MiniLM | 11 |
 | BM25 + MiniLM | 18 |
-| BM25 + MiniLM + FamilyTagger | **27** |
+| BM25 + MiniLM + FamilyTagger | **24** |
 
 All variants recorded zero unsupported IDs. The extra signal increased resolved citation counts in the development run. Citation quantity alone leaves the quality of evidence and shortlist fit open.
 

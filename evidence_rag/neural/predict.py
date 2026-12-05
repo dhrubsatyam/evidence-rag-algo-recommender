@@ -15,7 +15,7 @@ from pathlib import Path
 import torch
 
 from evidence_rag.neural.data import encode
-from evidence_rag.neural.model import FamilyTagger
+from evidence_rag.neural.model import FamilyTagger, FamilyTaggerLSTM
 
 CKPT = Path("outputs/neural/model.pt")
 
@@ -23,7 +23,8 @@ CKPT = Path("outputs/neural/model.pt")
 def load_model(path: Path = CKPT):
     bundle = torch.load(path, map_location="cpu", weights_only=False)
     cfg = bundle["config"]
-    model = FamilyTagger(
+    cls = FamilyTaggerLSTM if cfg.get("arch") == "lstm" else FamilyTagger
+    model = cls(
         vocab_size=len(bundle["vocab"]),
         num_labels=cfg["num_labels"],
         embed_dim=cfg["embed_dim"],

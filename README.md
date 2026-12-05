@@ -1,190 +1,163 @@
-# Evidence-grounded algorithm recommendation
+# Evidence-Grounded Algorithm Recommendation for Tabular Classification
 
-**AAI 590 Capstone — Group 3**
+**AAI 590 Capstone · Group 3 · University of San Diego**  
+Anugrah Rastogi, Dhrub Satyam, and Mounika Konduru
 
-Team: Anugrah Rastogi, Dhrub Satyam, Mounika Konduru
+This local research prototype takes a tabular classification problem and recommends algorithms to test. It retrieves arXiv abstracts, generates a shortlist with trade-offs, and links the answer to its sources. Users supply a problem description, labeled sample size, class balance, interpretability needs, and prediction latency requirements. The prototype supports model selection before dataset-specific experiments.
 
-Faculty guide: Haisav Chokshi
+**Main finding:** Retrieval added traceable citations in 19 of 20 held-out cases. In the preliminary AI-assisted scoring pass, mean suitability was **0.50 with retrieval** and **0.95 without retrieval** on a 0–2 scale. Independent human scoring and adjudication are pending in the supplied materials.
 
-Local prototype for AAI 590 Group 3. Given a tabular classification problem and its constraints, the pipeline retrieves machine-learning abstracts and returns a short list of candidate algorithms with citations and an explicit uncertainty note. The same question can be answered with retrieval turned off, which is the comparison the project is built around.
+## Research question
 
-See [END_TO_END.md](END_TO_END.md) for the full pipeline walkthrough: stages, models, preprocessing, scores, and reproduction commands.
+Does giving the same local language model retrieved abstracts improve recommendation suitability under explicit constraints and make its rationale easier to trace? The paired evaluation separates recommendation fit, evidence relevance, claim-level support, and citation-ID validity. AutoML typically compares fitted pipelines on data. This project helps users decide which experiments to run in the first place.
 
-This follows the Group 3 plan (evidence-grounded recommendation over research abstracts). 
+## Architecture
 
-## Run it yourself (first time)
+| Stage | Implementation |
+|---|---|
+| Intake | The local UI asks for the problem and four constraints. Missing inputs trigger clarification. An explicitly unsupported task returns insufficient evidence. |
+| Search | BM25 matches terms. Pretrained all-MiniLM-L6-v2 matches semantic similarity. An optional PyTorch FamilyTagger contributes a ranking based on algorithm-family agreement. |
+| Fusion | Reciprocal Rank Fusion combines rank positions across up to 30 candidates per signal using a rank constant of 60. The highest-ranked five papers become evidence. |
+| Answer | Pretrained Qwen2.5-0.5B-Instruct generates a shortlist and trade-offs. The extractive baseline counts algorithm-name mentions and uses templates. It also serves as the fallback if local generation fails. |
+| Source checks | The app removes IDs outside the retrieved set and displays the retrieved papers. Claim support still requires checking the abstract. |
 
-You need **Python 3.11+** and about **3 GB of free disk** (dependencies + model weights). No GPU is required; on Apple Silicon the model runs on MPS, otherwise CPU.
+Default settings live in `configs/default.json`. Qwen receives up to 650 characters per abstract and has a 240-token generation limit. A maximum cosine similarity below 0.28 flags weak evidence. This threshold influences the prompt and status logic. An answer can still report `ok` under some low-evidence conditions.
+
+## Data and experiment scope
+
+| Dataset | Role | Size |
+|---|---|---:|
+| Cornell arXiv metadata snapshot explored in Assignment 3 | Exploratory analysis of AI/ML coverage and data quality | 3,021,763 total records |
+| AI/ML-filtered EDA subset | Broader exploratory corpus across cs.AI, cs.LG, cs.CL and stat.ML | 428,940 papers, 428,929 usable abstracts |
+| Saved prototype corpus | arXiv API queries for classification in cs.LG and stat.ML, with a January–June 2024 submission window | 712 raw records, 671 retained |
+| Authored recommendation cases | Evaluation of shortlist quality and evidence | 10 development, 20 held-out |
+
+The proposal and Methods document refer to the Cornell arXiv Kaggle source. The repository snapshot’s download manifest and config describe the smaller arXiv API run. Use the smaller corpus counts when reproducing the reported prototype results. The saved preparation removed 41 duplicate IDs and reported zero missing values in its audited required fields. The maximum case-to-abstract token-set Jaccard overlap was 0.058, below the 0.35 screening threshold. This check measures lexical overlap. The evidence corpus contains titles, abstracts and bibliographic metadata. Full papers were outside the prototype’s scope.
+
+## Run locally
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/dhrubsatyam/evidence-rag-algo-recommender.git
 cd evidence-rag-algo-recommender
-
-# 2. Create and activate a virtual environment
 python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# 3. Install dependencies (first install takes a few minutes)
-pip install -r requirements.txt
-```
-
-**Fastest demo — no model download.** The extractive generator is deterministic and needs no language model:
-
-```bash
-# 4a. Run the full pipeline: download -> prepare -> index -> retrieve ->
-#     generate -> probes -> analyze -> feasibility (uses committed data,
-#     but re-download is safe to re-run)
-python -m evidence_rag.pipeline --generator extractive
-
-# 5. Launch the web interface
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python -m evidence_rag.serve
 ```
 
-Then open **http://127.0.0.1:8000**. Fill in all four constraints
-(sample size, class balance, interpretability, latency) — leaving one
-blank intentionally returns clarifying questions instead of a guess.
+Open http://127.0.0.1:8000. Select **Extractive shortlist from retrieved abstracts**, enable **Use retrieval**, and submit the prefilled case. MiniLM weights may download on first use. Select the local language model option to try Qwen on the same input. Qwen runs through Transformers and may download weights on its first request. The shipped corpus, index and FamilyTagger artifacts let you try the app before rebuilding. Use `--port 8080` if port 8000 is busy.
 
-**Full demo — with the local LLM.** This downloads
-`Qwen/Qwen2.5-0.5B-Instruct` (~1 GB) on first use:
+**Intel macOS:** The project previously ran on an x86_64 Mac using Miniforge, Python 3.11 and conda-forge PyTorch. Use the following route if pip cannot resolve the repo’s PyTorch requirement for your platform.
 
 ```bash
-# 4b. Skip download/prepare/index (already built); just generate + analyze
-python -m evidence_rag.pipeline --phases generate,probes,analyze --generator local_lm
-
-# 5. Serve and pick "local_lm" in the UI generator dropdown
+conda create -n evidence-rag -c conda-forge --override-channels python=3.11 'pytorch>=2.4' pip
+conda activate evidence-rag
+awk '!/^torch[<>=!~]/' requirements.txt > /tmp/evidence-rag-requirements.txt
+python -m pip install -r /tmp/evidence-rag-requirements.txt
+python -m pip check
 python -m evidence_rag.serve
 ```
 
-**Check everything works:**
+### API example
 
 ```bash
-pytest    # 6 tests, should all pass in under a second
+curl -s http://127.0.0.1:8000/api/health
+curl -s http://127.0.0.1:8000/api/recommend \
+  -H 'Content-Type: application/json' \
+  -d '{"problem":"Predict whether a borrower will miss next month’s payment using billing and payment history.","task":"tabular_classification","constraints":{"sample_size":"30000 rows","class_balance":"22% positive","interpretability":"high","latency":"overnight batch"},"generator":"extractive","use_retrieval":true}'
 ```
 
-**Expected outputs** land in `outputs/`: `generations_extractive.jsonl`,
-`generations_local_lm.jsonl`, `retrieval_traces.jsonl`, `probes.json`,
-`metrics_extractive.json`, `metrics_local_lm.json`,
-`adaptation_decision.json`. The committed copies in this repo were
-generated on macOS arm64 with the commands above.
+Look for `status`, `recommendations_text`, `cited_ids`, `unsupported_ids`, and `retrieval` in the response. Keep the problem and constraints fixed when comparing retrieval modes.
 
-**Common issues**
+## Reproduce the evaluation
 
-- `pip install` fails on Python < 3.11 → install a newer Python (e.g. `brew install python@3.12`).
-- First `local_lm` run is slow → it is downloading ~1 GB of weights from Hugging Face; subsequent runs load from cache.
-- `ModuleNotFoundError` → you forgot to activate `.venv`, or installed into a different Python.
-- Port 8000 busy → `python -m evidence_rag.serve --port 8080`.
-
-## What each phase does
-
-| Phase | Plan task | Output |
-| --- | --- | --- |
-| `download` | Source access | Pinned arXiv abstract subset in `data/raw/` |
-| `prepare` | Data preparation | Deduplicated corpus, schema, missing-value and leakage report |
-| `index` | Retrieval index | BM25 tokens and MiniLM embeddings |
-| `retrieve` | Retrieval traces | Top-5 traces for development cases |
-| `generate` | Local model and RAG | Answers with and without retrieval |
-| `probes` | Missing-evidence tests | Clarification, out-of-scope refusal, citation check |
-| `analyze` | Automatic checks | `outputs/metrics.json` |
-| `feasibility` | Adaptation gate | Written deferral of fine-tuning |
-
-Held-out cases (20) are in `data/eval/cases.jsonl` and are not run unless you pass `--include-heldout`. Leave them sealed until the rubric in `data/eval/rubric.json` is confirmed. Human 0–2 scores are not invented by this code.
-
-## Data
-
-The plan names the Cornell arXiv dataset on Kaggle. That release is a multi-gigabyte snapshot of arXiv metadata. This pipeline downloads a smaller slice from the public arXiv API, which is the source of that snapshot:
-
-- Categories: `cs.LG` and `stat.ML`
-- Query: classification, submitted from 2024-01-01 through 2024-06-30
-- Selection: newest papers in that window, capped at 400 per query
-- Fields: identifier, title, authors, abstract, categories, dates
-- Full text is not downloaded
-
-Abstracts support discovery. They are not a leaderboard, and they do not prove that one algorithm is best.
-
-## Pipeline commands (reference)
-
-All phases, in order (this is what "Run it yourself" step 4a executes):
+Run from the repository root. Generation and analysis can overwrite saved outputs, so preserve them before rerunning.
 
 ```bash
-python -m evidence_rag.pipeline --generator extractive
-# equivalent to --phases download,prepare,index,retrieve,generate,probes,analyze,feasibility
-```
+# Quick development check with two cases.
+python -m evidence_rag.pipeline --phases generate,analyze --generator extractive --limit 2
 
-Useful variations:
-
-```bash
-# Only re-run generation + evaluation with the local model
-python -m evidence_rag.pipeline --phases generate,probes,analyze --generator local_lm
-
-# Smoke test on 2 development cases
-python -m evidence_rag.pipeline --phases generate,analyze --generator local_lm --limit 2
-
-# Rebuild the index after changing configs/default.json
-python -m evidence_rag.pipeline --phases index
-
-# Serve the web UI (requires the index to exist)
-python -m evidence_rag.serve            # http://127.0.0.1:8000
-python -m evidence_rag.serve --port 8080
-```
-
-The extractive phase builds the shortlist from algorithm names that actually appear in the retrieved abstracts. It is deterministic and does not download a language model. The first `local_lm` run downloads the weights; generation is unsampled (`do_sample=False`) so repeated runs stay stable. Citations that are not in the retrieved set for that question are stripped and counted as unsupported. Generation files are `outputs/generations_extractive.jsonl` and `outputs/generations_local_lm.jsonl`, so the two runs do not overwrite each other. Leaving a constraint blank returns clarifying questions instead of a recommendation; choosing a non-classification task returns an insufficient-evidence response.
-
-## Neural model (built from scratch)
-
-In addition to the pretrained retrieval/generation components, the repo
-contains a small deep learning model implemented and trained from
-scratch in PyTorch — `evidence_rag/neural/`.
-
-**Task.** Multi-label classification: given a paper title + abstract,
-predict which algorithm families it discusses (`linear`,
-`instance_kernel`, `tree_ensemble`, `neural`). Labels are weakly
-supervised from algorithm-name mentions in the corpus text.
-
-**Architecture** (`evidence_rag/neural/model.py`):
-
-```
-Embedding(vocab=~15k, dim=128) -> masked mean pooling
-  -> Linear(128, 64) + ReLU + Dropout(0.3)
-  -> Linear(64, 4) logits
-```
-
-~2M parameters, no pretrained weights.
-
-**Training** (`evidence_rag/neural/train.py`): 571/100 train/val split
-of the 671-record corpus, `BCEWithLogitsLoss` with per-label
-inverse-frequency `pos_weight`, `AdamW` (lr 1e-3, weight_decay 1e-4),
-batch 64, 40 epochs, best-validation checkpoint kept. Best validation
-macro-F1 = **0.477** (labels are keyword-derived, so this measures
-agreement with the weak labels, not human judgment). Per-epoch logs:
-`outputs/neural/train_log.jsonl`; summary: `outputs/neural/metrics.json`.
-
-```bash
-# retrain from scratch
+# Rebuild the API corpus and index, then refresh the optional neural signal.
+python -m evidence_rag.pipeline --phases download,prepare,index
 python -m evidence_rag.neural.train --epochs 40
-
-# score one abstract
-python -m evidence_rag.neural.predict "Title. Abstract text..."
-
-# score the whole corpus -> outputs/neural/corpus_scores.jsonl
 python -m evidence_rag.neural.predict --corpus
-```
 
-**Retrieval integration.** The tagger is wired into retrieval as a
-third RRF signal (`use_neural_signal` in `configs/default.json`): the
-problem description is scored into a family distribution, each
-abstract's offline family scores are dotted against it, and the
-resulting ranking joins BM25 and dense cosine in RRF fusion. Disable
-with `"use_neural_signal": false` to reproduce the two-signal baseline.
-Regenerate `outputs/neural/family_scores.json` with
-`python -m evidence_rag.neural.predict --corpus` after retraining.
+# Development retrieval ablation and probes.
+python -m evidence_rag.pipeline --phases ablate,probes --generator extractive
 
-## Tests
-
-```bash
+# Paired local LLM run after freezing the evaluation configuration.
+python -m evidence_rag.pipeline --phases generate,analyze --generator local_lm --include-heldout
 pytest
 ```
 
-## Adaptation
+The paired run produces two answers per case. For held-out reporting, filter `outputs/generations_local_lm.jsonl` to `split == "heldout"` and group by `mode`. Match rows by `case_id`. Retrieve exact abstracts from `data/processed/corpus.jsonl` using `arxiv_id`. The tagger’s 571/100 paper split is separate from the 10/20 authored-case evaluation split.
 
-`outputs/adaptation_decision.json` records a deferral. Ten development write-ups are not a training set, and fine-tuning is optional in the plan. The required comparison is the untuned local model with and without retrieval.
+## Results
+
+![FamilyTagger learning curves, development ablation and held-out suitability](results_charts.png)
+
+### FamilyTagger learning behavior
+
+The trained component predicts algorithm families using weak labels derived from mentions in titles and abstracts. It uses a 128-dimensional embedding layer, masked mean pooling, a 64-unit hidden layer and four outputs. The saved run used 40 epochs, batch size 64, AdamW and seed 13. MiniLM and Qwen were reused without project fine-tuning.
+
+| Epoch | Training loss | Validation loss | Validation macro-F1 |
+|---:|---:|---:|---:|
+| 1 | 1.0654 | 1.1897 | 0.0093 |
+| 24 | 0.4878 | 0.9461 | **0.4765** |
+| 40 | 0.2330 | 1.2326 | 0.3868 |
+
+Training loss continued to fall after epoch 24 as validation loss rose, consistent with overfitting to the weak labels. Macro-F1 measures agreement with those labels. The recommendation evaluation measures a separate outcome.
+
+### Development retrieval ablation
+
+Ten development cases were evaluated with the extractive generator fixed.
+
+| Retrieval variant | Resolved citation IDs summed across answers |
+|---|---:|
+| BM25 | 18 |
+| MiniLM | 11 |
+| BM25 + MiniLM | 18 |
+| BM25 + MiniLM + FamilyTagger | **27** |
+
+All variants recorded zero unsupported IDs. The extra signal increased resolved citation counts in the development run. Citation quantity alone leaves the quality of evidence and shortlist fit open.
+
+### Paired held-out Qwen results
+
+| Metric | With retrieval | Without retrieval |
+|---|---:|---:|
+| Held-out answers | 20 | 20 |
+| Answers with retrieved citations | 19 | 0 by design |
+| Resolved IDs summed across answers | 39 | 0 |
+| Unsupported IDs recorded | 0 | 0 |
+| Mean generation time | 3.37 s | 2.95 s |
+| Mean suitability, preliminary AI-assisted | 0.50 / 2 | 0.95 / 2 |
+| Mean evidence support, preliminary AI-assisted | 0.75 / 2 | N/A |
+
+The saved timings are generation-only on the recorded MPS run. Retrieval, model loading and full request latency are outside these timings. All 40 held-out answers reached the 240-token cap, and some ended mid-answer. Three saved probes passed for missing constraints, out-of-scope input and a tabular request with resolvable citations.
+
+The preliminary paired suitability comparison favored retrieval on 2 cases, tied on 8 and favored the baseline on 10. Under the draft convention that only relevance grade 2 counts as useful, 31 of 100 retrieved abstracts were useful (precision@5 = 0.31), with at least one useful paper in 18 of 20 cases. These are descriptive scores from an AI-assisted draft pass. The automatic ID checks confirm source resolution. Abstract support for specific claims is a separate judgment.
+
+**Failure example:** The crop-disease answer proposed SCORE and multiclass ROC, which are evaluation tools, plus a method aimed at massive datasets for a case with 350 rows. It supplied no citation. For practical use, treat answers as candidates for literature review and dataset-specific testing.
+
+## Scoring and remaining work
+
+- Complete independent human scoring and third-reviewer adjudication. Keep original score sheets and record disagreement resolutions by case ID. Report reviewer agreement and paired suitability results from the adjudicated sheet. Record the agreed precision@5 threshold. Evidence support is N/A for the no-retrieval baseline.
+- Archive the exact commit, corpus/index identifiers, model revisions, package versions, hardware and rubric-freeze date for the report run. Confirm repository and artifact redistribution terms before packaging checkpoints or corpus data.
+- Compare evidence depth, constraint-aware reranking and shorter structured generation on development cases. Reserve the held-out prompts for evaluation. Add targeted tabular-classification benchmarks and richer evidence where available.
+- Record cold and warm end-to-end latency and peak memory on target hardware. Add checks for incomplete responses, weak-evidence abstention and whether citations support individual material claims.
+- Update the capstone Methods section to document the API corpus used for the reported run and retain the larger Kaggle snapshot as EDA context.
+
+## Repository and assignment map
+
+| Location | Evidence or implementation |
+|---|---|
+| `evidence_rag/{download,prepare,index_corpus,retrieve}.py` | Corpus ingestion, cleaning, indexing and fusion |
+| `evidence_rag/{generate,serve,pipeline,evaluate,ablate}.py` | Generation, local UI/API, orchestration, evaluation and ablation |
+| `evidence_rag/neural/` and `outputs/neural/` | Tagger implementation, checkpoint, loss log and metrics |
+| `data/raw/manifest.json` and `data/processed/data_quality_report.json` | Provenance and corpus audit |
+| `data/eval/cases.jsonl`, `rubric.json`, `scoring_template.csv` | Case definitions, scoring rules and template |
+| `outputs/generations_local_lm.jsonl`, `ablation.json`, `probes.json` | Saved evaluation records |
+| Assignments 2, 3 and 4 | Project plan, corpus EDA and related work |
+| Assignments 5 and 6 | Methods, optimization protocol, results and conclusion |
+
+Background reading from the course report includes Cormack et al. (2009) on reciprocal rank fusion, Lewis et al. (2020) on RAG, Reimers and Gurevych (2019) on Sentence-BERT and the Qwen Team technical report (arXiv:2412.15115).

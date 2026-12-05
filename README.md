@@ -108,6 +108,8 @@ The trained component predicts algorithm families (`instance_kernel`, `tree_ense
 | 55 | 0.0361 | 0.7075 | **0.6883** |
 | 70 (last) | 0.0218 | 0.7965 | 0.6850 |
 
+*Threshold-tuned validation macro-F1: 0.7227 (per-label thresholds fitted on validation only).*
+
 Training loss kept falling while validation loss bottomed near epoch 55 and then rose — the same overfitting signature as before, now against cleaner union labels. After per-label threshold tuning on validation, macro-F1 reaches **0.7227** (per-label: instance_kernel 0.72, tree_ensemble 0.54, neural 0.91). Macro-F1 measures agreement with the union labels. The recommendation evaluation measures a separate outcome.
 
 ### Development retrieval ablation

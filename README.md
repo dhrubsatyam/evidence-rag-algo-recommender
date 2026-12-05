@@ -7,7 +7,7 @@ Anugrah Rastogi, Dhrub Satyam, and Mounika Konduru
 
 This local research prototype takes a tabular classification problem and recommends algorithms to test. It retrieves arXiv abstracts, generates a shortlist with trade-offs, and links the answer to its sources. Users supply a problem description, labeled sample size, class balance, interpretability needs, and prediction latency requirements. The prototype supports model selection before dataset-specific experiments.
 
-**Main finding:** Retrieval added traceable citations in 19 of 20 held-out cases. In the preliminary AI-assisted scoring pass, mean suitability was **0.50 with retrieval** and **0.95 without retrieval** on a 0–2 scale. Independent human scoring and adjudication are pending in the supplied materials.
+**Main finding:** Retrieval added traceable citations in 19 of 20 held-out cases and eliminated unsupported IDs, but preliminary scored suitability favored the no-retrieval baseline — mean suitability was **0.63 with retrieval** vs **0.88 without** (0–2 scale, averaged over two independent reviewer passes). Final adjudication is pending.
 
 ## Research question
 
@@ -132,12 +132,12 @@ All variants recorded zero unsupported IDs. The extra signal increased resolved 
 | Resolved IDs summed across answers | 39 | 0 |
 | Unsupported IDs recorded | 0 | 0 |
 | Mean generation time | 3.37 s | 2.95 s |
-| Mean suitability, preliminary AI-assisted | 0.50 / 2 | 0.95 / 2 |
-| Mean evidence support, preliminary AI-assisted | 0.75 / 2 | N/A |
+| Mean suitability, two reviewer passes | 0.63 / 2 | 0.88 / 2 |
+| Mean evidence support, two reviewer passes | 0.58 / 2 | N/A |
 
 The saved timings are generation-only on the recorded MPS run. Retrieval, model loading and full request latency are outside these timings. All 40 held-out answers reached the 240-token cap, and some ended mid-answer. Three saved probes passed for missing constraints, out-of-scope input and a tabular request with resolvable citations.
 
-The preliminary paired suitability comparison favored retrieval on 2 cases, tied on 8 and favored the baseline on 10. Under the draft convention that only relevance grade 2 counts as useful, 31 of 100 retrieved abstracts were useful (precision@5 = 0.31), with at least one useful paper in 18 of 20 cases. These are descriptive scores from an AI-assisted draft pass. The automatic ID checks confirm source resolution. Abstract support for specific claims is a separate judgment.
+The paired suitability comparison (averaged over the two reviewer passes) favored retrieval on 3 cases, tied on 10 and favored the baseline on 7. Reviewer passes diverged on retrieval usefulness: Anugrah scored mean relevance 1.23 with 92% of retrieved abstracts useful (≥1) and precision@5 (grade 2) = 0.31; Mounika scored 0.68, 64% useful and precision@5 = 0.04. These are descriptive scores pending adjudication. The automatic ID checks confirm source resolution. Abstract support for specific claims is a separate judgment.
 
 **Failure example:** The crop-disease answer proposed SCORE and multiclass ROC, which are evaluation tools, plus a method aimed at massive datasets for a case with 350 rows. It supplied no citation. For practical use, treat answers as candidates for literature review and dataset-specific testing.
 

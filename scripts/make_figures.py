@@ -39,6 +39,8 @@ ax = axes[1]
 bars = ax.bar(labels, cited, color=["#bab0ac", "#bab0ac", "#bab0ac", "#4c78a8"])
 ax.set_ylabel("resolved citation IDs (10 dev cases)")
 ax.set_title("Development retrieval ablation")
+ax.set_xticks(range(len(labels)))
+ax.set_xticklabels(labels, rotation=30, ha="right", fontsize=9)
 for b, v in zip(bars, cited):
     ax.text(b.get_x() + b.get_width()/2, v + 0.4, str(v), ha="center", fontsize=10)
 

@@ -159,11 +159,13 @@ Non-tabular tasks → `insufficient_evidence`.
 
 ### 8. Evaluate — `evidence_rag/evaluate.py`
 
-Dev set: 10 authored cases × {with retrieval, without retrieval} = 20
-rows per generator (`data/eval/cases.jsonl`; 20 held-out cases remain
-sealed until the rubric is frozen — `--include-heldout` only then).
+The local LLM completed all 30 authored cases in `data/eval/cases.jsonl`.
+Each case ran with and without retrieval. The 60 answers in
+`outputs/generations_local_lm.jsonl` comprise 20 development outputs
+(10 paired cases) and 40 held-out outputs (20 paired cases).
 
-Automatic metrics (`outputs/metrics_*.json`):
+The following table reports development metrics from
+`outputs/metrics_extractive_dev.json` and `outputs/metrics_local_lm_dev.json`.
 
 | Metric | extractive | local_lm |
 | --- | --- | --- |
@@ -174,8 +176,9 @@ Automatic metrics (`outputs/metrics_*.json`):
 | Cases where retrieval added citations | 10/10 | 9/10 |
 | Mean latency | ~0.001 s | ~3.3 s (MPS) |
 
-Human 0–2 relevance/suitability scores are collected manually per
-`data/eval/rubric.json` — not fabricated by code.
+The two held-out scoring sheets, `data/eval/scoring_anugrah.csv`
+(AI-assisted) and `data/eval/scoring_mounika.csv`, contain individual
+reviewer scores under `data/eval/rubric.json`. Final adjudication is pending.
 
 **Retrieval ablation** (`evidence_rag/ablate.py`, phase `ablate`,
 `outputs/ablation.json`): the 10 dev cases are re-run through the
@@ -238,8 +241,9 @@ pytest
   superiority.
 - Neural tagger labels are keyword-derived (weak supervision);
   macro-F1 0.477 reflects agreement with those labels.
-- 10 dev cases is small; held-out evaluation and human rubric scores
-  are still pending per the evaluation plan.
+- The evaluation covers 10 development and 20 held-out cases. The small
+  sample limits generalization, and reviewer comparisons remain preliminary
+  until adjudication.
 - The neural signal currently re-ranks within the fused candidate set;
   it is not yet evaluated as a standalone retriever in the ablation
   matrix (BM25-only / dense-only / hybrid) planned for the report.

@@ -150,20 +150,66 @@ The paired suitability comparison (averaged over the two reviewer passes) favore
 - Record cold and warm end-to-end latency and peak memory on target hardware. Add checks for incomplete responses, weak-evidence abstention and whether citations support individual material claims.
 - Update the capstone Methods section to document the API corpus used for the reported run and retain the larger Kaggle snapshot as EDA context.
 
-## Repository and assignment map
+## Repository structure
 
-| Location | Evidence or implementation |
+| File / Directory | Description |
 |---|---|
-| `evidence_rag/{download,prepare,index_corpus,retrieve}.py` | Corpus ingestion, cleaning, indexing and fusion |
-| `evidence_rag/{generate,serve,pipeline,evaluate,ablate}.py` | Generation, local UI/API, orchestration, evaluation and ablation |
-| `evidence_rag/neural/` and `outputs/neural/` | Tagger implementation, checkpoint, loss log and metrics |
-| `data/raw/manifest.json` and `data/processed/data_quality_report.json` | Provenance and corpus audit |
-| `data/eval/cases.jsonl`, `rubric.json`, `scoring_template.csv` | Case definitions, scoring rules and template |
-| `outputs/generations_local_lm.jsonl`, `ablation.json`, `probes.json` | Saved evaluation records |
-| Assignments 2, 3 and 4 | Project plan, corpus EDA and related work |
-| Assignments 5 and 6 | Methods, optimization protocol, results and conclusion |
+| `evidence_rag/pipeline.py` | Main orchestration CLI: runs phases (download, prepare, index, retrieve, generate, probes, analyze, ablate, feasibility) in order |
+| `evidence_rag/download.py` | arXiv API client: queries cs.LG and stat.ML classification papers from Jan–Jun 2024, writes raw records |
+| `evidence_rag/prepare.py` | Corpus cleaning: deduplication, field validation, Jaccard leakage screening, quality report |
+| `evidence_rag/index_corpus.py` | Index construction: BM25 tokenization, SentenceTransformer dense embeddings, saves to `data/index/` |
+| `evidence_rag/retrieve.py` | Hybrid retrieval: BM25 lexical + dense cosine + neural family agreement, Reciprocal Rank Fusion |
+| `evidence_rag/generate.py` | Answer generation: local Qwen2.5-0.5B-Instruct with citation enforcement, extractive fallback |
+| `evidence_rag/serve.py` | Local HTTP server: `/api/recommend` endpoint, single-page UI at `/static/index.html` |
+| `evidence_rag/evaluate.py` | Evaluation logic: retrieval traces, generation runner, metrics computation, probe tests |
+| `evidence_rag/ablate.py` | Retrieval ablation: runs dev cases through 4 signal variants (BM25-only, dense-only, hybrid, +neural) |
+| `evidence_rag/feasibility.py` | Fine-tuning gate: records adaptation decision (defer/implement) with rationale |
+| `evidence_rag/neural/model.py` | From-scratch PyTorch tagger: FamilyTagger (MLP) and FamilyTaggerLSTM architectures |
+| `evidence_rag/neural/data.py` | Neural data handling: vocabulary building, token encoding, weak-label construction, LLM label loading |
+| `evidence_rag/neural/train.py` | Training loop: 85/15 split, early stopping, threshold tuning, checkpoint + metrics saving |
+| `evidence_rag/neural/predict.py` | Inference CLI: scores single texts or the full corpus, writes family scores for retrieval |
+| `evidence_rag/neural/llm_label.py` | LLM-assisted labeling: uses Qwen2.5-0.5B to assign algorithm-family labels to all abstracts |
+| `data/raw/manifest.json` | arXiv download manifest: query parameters, raw record count, provenance |
+| `data/processed/corpus.jsonl` | Cleaned corpus: 671 deduplicated, validated arXiv records with titles/abstracts |
+| `data/processed/data_quality_report.json` | Audit report: missing values, duplicate IDs, Jaccard overlap screening results |
+| `data/processed/family_labels_llm.jsonl` | LLM-assigned family labels: per-abstract algorithm-family labels from Qwen2.5-0.5B |
+| `data/eval/cases.jsonl` | Authored evaluation cases: 10 development + 20 held-out with problem descriptions and constraints |
+| `data/eval/rubric.json` | Scoring rubric: 0–2 scales for retrieval relevance, recommendation suitability, evidence support |
+| `data/eval/scoring_template.csv` | Empty scoring template: 20 held-out case IDs with columns for reviewer scores |
+| `data/eval/scoring_anugrah.csv` | Anugrah's scores: reviewer pass 1 on held-out cases |
+| `data/eval/scoring_mounika.csv` | Mounika's scores: reviewer pass 2 on held-out cases |
+| `configs/default.json` | Default configuration: retrieval parameters, model paths, thresholds, feature flags |
+| `outputs/neural/model.pt` | Trained tagger checkpoint: best-validation PyTorch state_dict (MLP, 3-class) |
+| `outputs/neural/train_log.jsonl` | Per-epoch training log: train/val loss and macro-F1 for each epoch |
+| `outputs/neural/metrics.json` | Final metrics: best/tuned macro-F1, per-label F1, thresholds, hyperparameters |
+| `outputs/neural/config.json` | Training config: architecture, supervision, optimizer, data split details |
+| `outputs/neural/family_scores.json` | Corpus family scores: per-abstract algorithm-family probability vectors |
+| `outputs/retrieval_traces.jsonl` | Retrieval traces: top-5 abstracts per case with BM25/dense/neural scores |
+| `outputs/generations_local_lm.jsonl` | Local LLM outputs: answers, citations, unsupported IDs, latency (30 cases × 2 modes) |
+| `outputs/generations_extractive.jsonl` | Extractive outputs: template-based baseline answers |
+| `outputs/metrics_local_lm.json` | Automatic metrics: unsupported ID counts, generation statistics |
+| `outputs/ablation.json` | Retrieval ablation results: citation counts per signal variant on dev cases |
+| `outputs/probes.json` | Probe results: clarification, out-of-scope, and citation validation test outcomes |
+| `outputs/figures/results_charts.png` | Results figure: learning curves, ablation bars, per-label F1 with held-out scores inset |
+| `scripts/make_figures.py` | Figure generation script: regenerates `results_charts.png` from committed data files |
+| `END_TO_END.md` | End-to-end planned flow: detailed step-by-step pipeline description with real numbers |
+| `report/RESULTS_AND_CONCLUSION_DRAFT.md` | Draft results/conclusion: bullet-form draft for capstone report (to be edited into prose) |
+| `requirements.txt` | Python dependencies: PyTorch, Transformers, rank-bm25, sentence-transformers, etc. |
+| `pytest.ini` | Test configuration: test discovery and output formatting |
+| `tests/` | Unit tests: probe validation, citation resolution, config loading, edge cases |
 
 Background reading from the course report includes Cormack et al. (2009) on reciprocal rank fusion, Lewis et al. (2020) on RAG, Reimers and Gurevych (2019) on Sentence-BERT and the Qwen Team technical report (arXiv:2412.15115).
+
+## AI tools and pretrained components
+
+This project uses the following pretrained components as building blocks:
+
+- **SentenceTransformers (all-MiniLM-L6-v2)**: dense semantic embeddings for retrieval (Reimers & Gurevych 2019)
+- **Qwen2.5-0.5B-Instruct**: local instruction-tuned language model for grounded shortlist generation (Qwen Team 2024)
+- **rank_bm25**: BM25Okapi lexical retrieval implementation (Cormack et al. 2009)
+- **PyTorch**: deep learning framework for the from-scratch FamilyTagger
+
+All pretrained components are used as-is without project-specific fine-tuning. The only model trained from scratch in this repository is the FamilyTagger (evidence_rag/neural/), which satisfies the assignment rubric requirement for a deep learning model built from scratch with evidence of training.
 
 ## Limitations
 

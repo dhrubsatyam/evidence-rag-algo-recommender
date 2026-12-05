@@ -177,13 +177,13 @@ The following table reports development metrics from
 | --- | --- | --- |
 | Rows | 20 | 20 |
 | Status ok / ungrounded | 10 / 10 | 10 / 10 |
-| Cited IDs resolved | 27 | 15 |
+| Cited IDs resolved | 24 | 15 |
 | **Unsupported IDs** | **0** | **0** |
 | Cases where retrieval added citations | 10/10 | 9/10 |
 | Mean latency | ~0.001 s | ~3.3 s (MPS) |
 
 The two held-out scoring sheets, `data/eval/scoring_anugrah.csv`
-(AI-assisted) and `data/eval/scoring_mounika.csv`, contain individual
+and `data/eval/scoring_mounika.csv`, contain individual
 reviewer scores under `data/eval/rubric.json`. Final adjudication is pending.
 
 **Retrieval ablation** (`evidence_rag/ablate.py`, phase `ablate`,

@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "outputs" / "figures" / "results_charts.png"
+OUT = ROOT / "outputs" / "figures" / "results_charts_v2.png"
 OUT.parent.mkdir(parents=True, exist_ok=True)
 
 # Panel 1: FamilyTagger learning curves

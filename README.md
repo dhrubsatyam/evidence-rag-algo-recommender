@@ -96,7 +96,7 @@ The paired run produces two answers per case. For held-out reporting, filter `ou
 
 ## Results
 
-![FamilyTagger learning curves, development ablation and held-out suitability](outputs/figures/results_charts.png)
+![FamilyTagger learning curves, development ablation and held-out suitability](outputs/figures/results_charts_v2.png)
 
 ### FamilyTagger learning behavior
 
@@ -190,7 +190,7 @@ The paired suitability comparison (averaged over the two reviewer passes) favore
 | `outputs/metrics_local_lm.json` | Automatic metrics: unsupported ID counts, generation statistics |
 | `outputs/ablation.json` | Retrieval ablation results: citation counts per signal variant on dev cases |
 | `outputs/probes.json` | Probe results: clarification, out-of-scope, and citation validation test outcomes |
-| `outputs/figures/results_charts.png` | Results figure: learning curves, ablation bars, per-label F1 with held-out scores inset |
+| `outputs/figures/results_charts_v2.png` | Results figure: learning curves, ablation bars, per-label F1 with held-out scores inset |
 | `scripts/make_figures.py` | Figure generation script: regenerates `results_charts.png` from committed data files |
 | `END_TO_END.md` | End-to-end planned flow: detailed step-by-step pipeline description with real numbers |
 | `report/RESULTS_AND_CONCLUSION_DRAFT.md` | Draft results/conclusion: bullet-form draft for capstone report (to be edited into prose) |

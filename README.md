@@ -1,7 +1,8 @@
 # Evidence-Grounded Algorithm Recommendation for Tabular Classification
 
 **AAI 590 Capstone · Group 3 · University of San Diego**  
-Anugrah Rastogi, Dhrub Satyam, and Mounika Konduru
+
+*Anugrah Rastogi, Dhrub Satyam, and Mounika Konduru*
 
 **Faculty guide:** Haisav Chokshi
 

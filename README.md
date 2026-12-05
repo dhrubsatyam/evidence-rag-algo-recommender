@@ -228,7 +228,7 @@ If you use this work, please cite:
 @misc{evidence-rag-algo-recommender,
   title = {Evidence-Grounded Algorithm Recommendation for Tabular Classification},
   author = {Rastogi, Anugrah and Satyam, Dhrub and Konduru, Mounika},
-  year = {2024},
+  year = {2026},
   institution = {University of San Diego},
   url = {https://github.com/dhrubsatyam/evidence-rag-algo-recommender}
 }
@@ -240,4 +240,4 @@ This project is provided for educational and research purposes. Source code and 
 
 ## Contact
 
-For questions about this capstone project, please contact the faculty guide: Haisav Chokshi (University of San Diego).
+For questions about this capstone project, please contact: Dhrub Satyam (thedatayogi@gmail.com).

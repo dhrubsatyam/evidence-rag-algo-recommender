@@ -3,6 +3,8 @@
 **AAI 590 Capstone · Group 3 · University of San Diego**  
 Anugrah Rastogi, Dhrub Satyam, and Mounika Konduru
 
+**Faculty guide:** Haisav Chokshi
+
 This local research prototype takes a tabular classification problem and recommends algorithms to test. It retrieves arXiv abstracts, generates a shortlist with trade-offs, and links the answer to its sources. Users supply a problem description, labeled sample size, class balance, interpretability needs, and prediction latency requirements. The prototype supports model selection before dataset-specific experiments.
 
 **Main finding:** Retrieval added traceable citations in 19 of 20 held-out cases. In the preliminary AI-assisted scoring pass, mean suitability was **0.50 with retrieval** and **0.95 without retrieval** on a 0–2 scale. Independent human scoring and adjudication are pending in the supplied materials.

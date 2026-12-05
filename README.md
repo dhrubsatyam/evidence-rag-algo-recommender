@@ -94,7 +94,7 @@ The paired run produces two answers per case. For held-out reporting, filter `ou
 
 ## Results
 
-![FamilyTagger learning curves, development ablation and held-out suitability](results_charts.png)
+![FamilyTagger learning curves, development ablation and held-out suitability](outputs/figures/results_charts.png)
 
 ### FamilyTagger learning behavior
 

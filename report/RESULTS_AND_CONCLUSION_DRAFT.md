@@ -8,16 +8,20 @@ see `outputs/` for the underlying files.
 ### Model learning / training behavior
 
 - **Neural family tagger (from scratch)**: 571 train / 100 val records,
-  40 epochs, ~4.5 s on Apple MPS. Training log
-  (`outputs/neural/train_log.jsonl`) shows classic overfitting: train
-  loss falls 1.07 → 0.23 while validation loss bottoms near epoch ~27
-  (≈0.97) and then rises to 1.23. Best-validation checkpoint
-  (macro-F1 = **0.477**) is kept — evidence the model *did* learn
-  mention patterns but is capacity/data-limited, not underfit.
+  up to 80 epochs with early stopping (best epoch 55), ~11 s on Apple
+  MPS. Training log (`outputs/neural/train_log.jsonl`) shows the same
+  overfitting signature: train loss falls 0.79 → 0.02 while validation
+  loss bottoms near epoch 55 (≈0.71) and then rises. Labels were
+  upgraded during development — union of keyword-mention weak labels
+  and Qwen2.5-0.5B-assigned labels, 3 families (`linear` dropped: only
+  6 positives), `tree_ensemble` oversampled ×4. Best-validation
+  checkpoint (macro-F1 = **0.688**, **0.723** after per-label threshold
+  tuning) is kept — evidence the model *did* learn family patterns but
+  remains data/label-limited, not underfit.
 - **Underfit vs overfit**: early epochs show both losses decreasing
-  together (learning); after ~epoch 28 divergence = overfitting on
-  weak labels. Mitigations already in place: dropout 0.3, weight
-  decay 1e-4, early-stopping checkpoint.
+  together (learning); after ~epoch 55 divergence = overfitting.
+  Mitigations in place: dropout 0.3, weight decay 1e-4, early-stopping
+  checkpoint, threshold tuning on validation only.
 - **Generator (Qwen2.5-0.5B-Instruct)**: not trained by us; fixed
   greedy decoding, ~3.3 s mean latency per answer on MPS.
 
@@ -41,10 +45,10 @@ without retrieval.
   | BM25 only | 10/10 | 18 | 0 | 0 |
   | Dense only | 9/10 | 11 | 0 | 0 |
   | BM25 + dense (RRF) | 9/10 | 18 | 0 | 0 |
-  | BM25 + dense + neural | **10/10** | **27** | 0 | 0 |
+  | BM25 + dense + neural | **10/10** | **24** | 0 | 0 |
 
   → The from-scratch neural tagger as a third RRF signal raised total
-  resolved citations ~50% (18 → 27) and recovered the one case dense
+  resolved citations ~33% (18 → 24) and recovered the one case dense
   retrieval alone missed. Dense-only was weakest — lexical matching
   carries most of the signal on this corpus.
 - Probes: out-of-scope → `insufficient_evidence`; missing constraints →
@@ -73,7 +77,7 @@ without retrieval.
   ungrounded/insufficient; zero fabricated citations in 40 rows.
 - **Most significant result**: hybrid retrieval works — and adding the
   self-trained neural family tagger as a third RRF signal was the
-  single biggest citation-yield improvement in the ablation (18 → 27
+  single biggest citation-yield improvement in the ablation (18 → 24
   cited IDs), suggesting family-aware signals complement lexical and
   semantic matching.
 - **Unexpected result**: dense retrieval alone underperformed BM25 on

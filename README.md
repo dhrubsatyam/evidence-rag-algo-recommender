@@ -164,3 +164,34 @@ The paired suitability comparison (averaged over the two reviewer passes) favore
 | Assignments 5 and 6 | Methods, optimization protocol, results and conclusion |
 
 Background reading from the course report includes Cormack et al. (2009) on reciprocal rank fusion, Lewis et al. (2020) on RAG, Reimers and Gurevych (2019) on Sentence-BERT and the Qwen Team technical report (arXiv:2412.15115).
+
+## Limitations
+
+- **Abstracts only** — the corpus contains titles and abstracts, not full texts. Abstracts support discovery but cannot prove algorithm superiority or guarantee that a method actually implements what the paper claims.
+- **Label quality** — the FamilyTagger is trained on weak supervision (keyword mentions union LLM-assigned labels). Validation macro-F1 measures agreement with these labels, not human-verified ground truth. Per-label F1 for `tree_ensemble` (0.54) rests on ~70 positive examples and is inherently noisy.
+- **Corpus scope** — the 671-record corpus is limited to cs.LG and stat.ML classification papers from January–June 2024. It does not cover all algorithm families or time periods.
+- **Held-out evaluation** — the 20 held-out cases cover a narrow slice of tabular classification scenarios. Human suitability scores showed substantial reviewer disagreement (relevance p@5: 0.31 vs 0.04), and retrieval underperformed the no-retrieval baseline on suitability (0.63 vs 0.88 mean). Final adjudication is pending.
+- **Latency and scale** — local LLM generation takes ~3.3 s per answer on MPS; this is not suitable for real-time or high-volume applications without additional infrastructure.
+- **Generation truncation** — the 240-token generation limit sometimes cuts off mid-answer. Longer generation requires different deployment trade-offs.
+
+## Citation
+
+If you use this work, please cite:
+
+```bibtex
+@misc{evidence-rag-algo-recommender,
+  title = {Evidence-Grounded Algorithm Recommendation for Tabular Classification},
+  author = {Rastogi, Anugrah and Satyam, Dhrub and Konduru, Mounika},
+  year = {2024},
+  institution = {University of San Diego},
+  url = {https://github.com/dhrubsatyam/evidence-rag-algo-recommender}
+}
+```
+
+## License
+
+This project is provided for educational and research purposes. Source code and artifacts are available under the MIT License. The arXiv corpus is subject to arXiv's terms of use.
+
+## Contact
+
+For questions about this capstone project, please contact the faculty guide: Haisav Chokshi (University of San Diego).

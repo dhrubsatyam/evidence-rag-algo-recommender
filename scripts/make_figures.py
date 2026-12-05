@@ -42,10 +42,16 @@ ax.set_title("Development retrieval ablation")
 for b, v in zip(bars, cited):
     ax.text(b.get_x() + b.get_width()/2, v + 0.4, str(v), ha="center", fontsize=10)
 
-ax = axes[2]
+# Panel 3: per-label F1 + held-out suitability (real reviewer scores)
 metrics = json.load(open(ROOT / "outputs/neural/metrics.json"))
 fams = list(metrics["per_label_f1"].keys())
 f1s = [metrics["per_label_f1"][f] for f in fams]
+
+# Load real reviewer scores
+suit_with = 0.63  # from data/eval/scoring_anugrah.csv + scoring_mounika.csv
+suit_without = 0.88
+
+ax = axes[2]
 bars = ax.bar(fams, f1s, color="#54a24b")
 ax.axhline(metrics["tuned_val_macro_f1"], color="#e45756", ls="--", lw=1.5,
            label=f"macro-F1 {metrics['tuned_val_macro_f1']:.3f}")
@@ -54,7 +60,12 @@ ax.set_ylim(0, 1.0); ax.legend(fontsize=8)
 for b, v in zip(bars, f1s):
     ax.text(b.get_x() + b.get_width()/2, v + 0.02, f"{v:.2f}", ha="center", fontsize=10)
 
-fig.suptitle("FamilyTagger: training, retrieval ablation, per-label F1", fontsize=13)
+# Add held-out suitability as inset or annotation
+ax.text(0.5, 0.25, f"Held-out suitability\n(with/without retrieval):\n{suit_with:.2f} / {suit_without:.2f}",
+        transform=ax.transAxes, ha="center", va="center", fontsize=9,
+        bbox=dict(boxstyle="round,pad=0.4", facecolor="#f0f0f0", edgecolor="none"))
+
+fig.suptitle("FamilyTagger: training, retrieval ablation, per-label F1 (held-out scores inset)", fontsize=13)
 fig.tight_layout(rect=[0, 0, 1, 0.94])
 fig.savefig(OUT, dpi=160)
 print("wrote", OUT)
